@@ -183,7 +183,18 @@
   <div id="settingsView" class="view">
     <div class="section-title">SETTINGS</div>
     <div class="settings-list">
-      <div class="settings-item"><span class="lbl">Server</span><span class="val">127.0.0.1:9000</span></div>
+      <div class="settings-item">
+        <span class="lbl">Server</span>
+        <input id="serverHost" class="settings-input" type="text" value="127.0.0.1" placeholder="Server IP / hostname">
+      </div>
+      <div class="settings-item">
+        <span class="lbl">Port</span>
+        <input id="serverPort" class="settings-input" type="number" value="9000" min="1" max="65535">
+      </div>
+      <div class="settings-item">
+        <span class="lbl">Connection</span>
+        <button onclick="saveServerSettings()">SAVE & RECONNECT</button>
+      </div>
       <div class="settings-item"><span class="lbl">Stream</span><span class="val">WebSocket (/ws)</span></div>
       <div class="settings-item"><span class="lbl">Candle interval</span><span class="val">1 min</span></div>
       <div class="settings-item"><span class="lbl">App version</span><span class="val">1.2.3</span></div>
@@ -198,15 +209,60 @@
   </div>
 
 <script>
-const SERVER = 'http://127.0.0.1:9000';
+let serverHost = localStorage.getItem('serverHost') || '127.0.0.1';
+let serverPort = localStorage.getItem('serverPort') || '9000';
+
+function getServerHttp() {
+  return `http://${serverHost}:${serverPort}`;
+}
+
+function getServerWs() {
+  return `ws://${serverHost}:${serverPort}/ws`;
+}
+
+let SERVER = getServerHttp();
 let socket;
 let startTime = Date.now();
 let signalCount = 0;
 const prices = {};       // symbol -> {price, changePct, tickCount}
 let selectedSymbol = null;
 
+function loadServerSettings() {
+  const host = document.getElementById('serverHost');
+  const port = document.getElementById('serverPort');
+  if (host) host.value = serverHost;
+  if (port) port.value = serverPort;
+}
+
+function saveServerSettings() {
+  const host = document.getElementById('serverHost').value.trim();
+  const port = document.getElementById('serverPort').value.trim();
+
+  if (!host || !port || Number(port) < 1 || Number(port) > 65535) {
+    alert('Enter a valid server and port.');
+    return;
+  }
+
+  serverHost = host;
+  serverPort = port;
+
+  localStorage.setItem('serverHost', serverHost);
+  localStorage.setItem('serverPort', serverPort);
+
+  SERVER = getServerHttp();
+
+  const display = document.querySelector('#settingsView .settings-item .val');
+  if (display) display.textContent = `${serverHost}:${serverPort}`;
+
+  if (socket) {
+    try { socket.close(); } catch (e) {}
+  }
+
+  connectWebSocket();
+}
+
 function connectWebSocket() {
-  socket = new WebSocket('ws://127.0.0.1:9000/ws');
+  socket = new WebSocket(getServerWs());
 
   socket.onopen = () => {
     document.getElementById('liveDot').classList.remove('red');
@@ -642,6 +698,7 @@ window.addEventListener('resize', () => {
   }
 });
 
+loadServerSettings();
 connectWebSocket();
 </script>
 </body>
