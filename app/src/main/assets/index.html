@@ -124,8 +124,41 @@
 
   .view { display: none; } .view.active { display: block; }
 </style>
+
+<style>
+#startup-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+#startup-loader video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#app-content {
+  visibility: hidden;
+}
+</style>
+
 </head>
 <body>
+
+<div id="startup-loader">
+  <video id="startup-video"
+         src="1000074105.mp4"
+         autoplay
+         muted
+         playsinline
+         preload="auto"></video>
+</div>
+<div id="app-content">
+
 
   <div class="header">
     <div class="header-left">
@@ -701,5 +734,40 @@ window.addEventListener('resize', () => {
 loadServerSettings();
 connectWebSocket();
 </script>
+</div>
+
+<script>
+(function () {
+  const loader = document.getElementById('startup-loader');
+  const video = document.getElementById('startup-video');
+  const content = document.getElementById('app-content');
+
+  function finishLoader() {
+    if (!loader) return;
+    loader.style.display = 'none';
+    if (content) content.style.visibility = 'visible';
+  }
+
+  if (video) {
+    video.addEventListener('ended', finishLoader);
+    video.addEventListener('error', function () {
+      console.log('Startup video failed to load');
+      setTimeout(finishLoader, 6000);
+    });
+
+    const playPromise = video.play();
+    if (playPromise && playPromise.catch) {
+      playPromise.catch(function () {
+        console.log('Startup video autoplay blocked');
+      });
+    }
+
+    setTimeout(finishLoader, 6500);
+  } else {
+    finishLoader();
+  }
+})();
+</script>
+
 </body>
 </html>
