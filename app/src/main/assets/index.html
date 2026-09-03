@@ -222,7 +222,7 @@
       </div>
       <div class="settings-item">
         <span class="lbl">Port</span>
-        <input id="serverPort" class="settings-input" type="number" value="9000" min="1" max="65535">
+        <input id="serverPort" class="settings-input" type="number" value="9001" min="1" max="65535">
       </div>
       <div class="settings-item">
         <span class="lbl">Connection</span>
@@ -243,7 +243,7 @@
 
 <script>
 let serverHost = localStorage.getItem('serverHost') || '127.0.0.1';
-let serverPort = localStorage.getItem('serverPort') || '9000';
+let serverPort = localStorage.getItem('serverPort') || '9001';
 
 function getServerHttp() {
   return `http://${serverHost}:${serverPort}`;
@@ -546,7 +546,46 @@ function handleTick(data) {
   renderSymbolChips();
 }
 
+// Signal alert sound — dashboard only; does not modify signal-generation logic.
+let signalAudioContext = null;
+
+function playSignalAlert() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+
+    if (!signalAudioContext) {
+      signalAudioContext = new AudioContext();
+    }
+
+    if (signalAudioContext.state === 'suspended') {
+      signalAudioContext.resume();
+    }
+
+    const now = signalAudioContext.currentTime;
+    const oscillator = signalAudioContext.createOscillator();
+    const gain = signalAudioContext.createGain();
+
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(880, now);
+    oscillator.frequency.setValueAtTime(660, now + 0.12);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+
+    oscillator.connect(gain);
+    gain.connect(signalAudioContext.destination);
+
+    oscillator.start(now);
+    oscillator.stop(now + 0.25);
+  } catch (e) {
+    console.warn('Signal alert sound failed:', e);
+  }
+}
+
 function handleSignal(sig) {
+  playSignalAlert();
   signalCount++;
   document.getElementById('sigVal').textContent = signalCount;
   document.getElementById('signalsCount').textContent = signalCount;
