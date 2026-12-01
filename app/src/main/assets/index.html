@@ -391,26 +391,37 @@ function renderStoredSignal(sig) {
   const empty = list.querySelector('.empty-state');
   if (empty) empty.remove();
 
-  const dir = sig.direction || sig.otc_direction || 'UNKNOWN';
-  const dirClass = dir === 'BUY' || dir === 'CALL' ? 'buy' : 'sell';
+  const direction = String(sig.otc_direction || sig.direction || '').toUpperCase();
+  const isCall = direction === 'CALL' || direction === 'BUY';
+  const isPut = direction === 'PUT' || direction === 'SELL';
+
+  const dirClass = isCall ? 'buy' : 'sell';
+  const displayDirection = isCall ? 'CALL' : isPut ? 'PUT' : direction || 'UNKNOWN';
+
+  const confidenceRaw = sig.confidence_percent ?? sig.confidence;
+  const confidenceValue = Number(confidenceRaw);
+  const confidence = Number.isFinite(confidenceValue)
+    ? Math.round(confidenceValue <= 1 ? confidenceValue * 100 : confidenceValue)
+    : '--';
+
+  const strengthValue = Number(sig.strength_percent ?? sig.strength);
+  const strength = Number.isFinite(strengthValue) ? Math.round(strengthValue) : '--';
+
+  const price = Number(sig.price);
+  const priceText = Number.isFinite(price) ? price.toFixed(5) : '--';
 
   const card = document.createElement('div');
   card.className = 'signal-card ' + (dirClass === 'sell' ? 'sell' : '');
 
-  const price = safeNumber(sig.price);
-  const priceText = price !== null ? price.toFixed(5) : '--';
-
   card.innerHTML = `
     <div class="signal-dir ${dirClass}">
-      ${sig.otc_direction || sig.direction || '--'} • ${sig.symbol || '--'}
+      ${displayDirection} • ${sig.symbol || '--'}
     </div>
     <div class="signal-meta">
-      Strength ${sig.strength ?? '--'}% •
-      Confidence ${sig.confidence ?? '--'}% •
-      $${priceText}
+      Strength ${strength}% • Confidence ${confidence}% • $${priceText}
     </div>
     <div class="signal-reasons">
-      ${(sig.reasons || []).slice(0,4).join(' • ')}
+      ${(Array.isArray(sig.reasons) ? sig.reasons : []).slice(0,4).join(' • ')}
     </div>
   `;
 
@@ -586,6 +597,7 @@ function playSignalAlert() {
 
 function handleSignal(sig) {
   playSignalAlert();
+
   signalCount++;
   document.getElementById('sigVal').textContent = signalCount;
   document.getElementById('signalsCount').textContent = signalCount;
@@ -594,17 +606,41 @@ function handleSignal(sig) {
   const empty = list.querySelector('.empty-state');
   if (empty) empty.remove();
 
-  const dirClass = sig.direction === 'BUY' ? 'buy' : 'sell';
-  const card = document.createElement('div');
-  card.className = 'signal-card ' + (sig.direction === 'BUY' ? '' : 'sell');
-  card.innerHTML = `
-    <div class="signal-dir ${dirClass}">${sig.otc_direction || sig.direction} • ${sig.symbol}</div>
-    <div class="signal-meta">Strength ${sig.strength}% • Confidence ${sig.confidence}% • $${parseFloat(sig.price).toFixed(5)}</div>
-    <div class="signal-reasons">${(sig.reasons || []).slice(0,4).join(' • ')}</div>
-  `;
-  list.prepend(card);
+  const direction = String(sig.otc_direction || sig.direction || '').toUpperCase();
+  const isCall = direction === 'CALL' || direction === 'BUY';
+  const isPut = direction === 'PUT' || direction === 'SELL';
 
-  // Persist the signal so refresh/reopen does not wipe history.
+  const dirClass = isCall ? 'buy' : 'sell';
+  const displayDirection = isCall ? 'CALL' : isPut ? 'PUT' : direction || 'UNKNOWN';
+
+  const confidenceRaw = sig.confidence_percent ?? sig.confidence;
+  const confidenceValue = Number(confidenceRaw);
+  const confidence = Number.isFinite(confidenceValue)
+    ? Math.round(confidenceValue <= 1 ? confidenceValue * 100 : confidenceValue)
+    : '--';
+
+  const strengthValue = Number(sig.strength_percent ?? sig.strength);
+  const strength = Number.isFinite(strengthValue) ? Math.round(strengthValue) : '--';
+
+  const price = Number(sig.price);
+  const priceText = Number.isFinite(price) ? price.toFixed(5) : '--';
+
+  const card = document.createElement('div');
+  card.className = 'signal-card ' + (dirClass === 'sell' ? 'sell' : '');
+
+  card.innerHTML = `
+    <div class="signal-dir ${dirClass}">
+      ${displayDirection} • ${sig.symbol || '--'}
+    </div>
+    <div class="signal-meta">
+      Strength ${strength}% • Confidence ${confidence}% • $${priceText}
+    </div>
+    <div class="signal-reasons">
+      ${(Array.isArray(sig.reasons) ? sig.reasons : []).slice(0,4).join(' • ')}
+    </div>
+  `;
+
+  list.prepend(card);
   saveSignal(sig);
 }
 
