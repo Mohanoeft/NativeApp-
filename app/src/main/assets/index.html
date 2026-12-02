@@ -294,6 +294,63 @@ function saveServerSettings() {
   connectWebSocket();
 }
 
+
+// Recover the current AWS price snapshot whenever WebSocket connects.
+async function loadPriceSnapshot() {
+  try {
+    const response = await fetch(`${SERVER}/api/status`, {
+      cache: 'no-store'
+    });
+
+    if (!response.ok) {
+      console.warn('Price snapshot HTTP error:', response.status);
+      return;
+    }
+
+    const status = await response.json();
+    const snapshot = status.prices ??
+                     status.data?.prices ??
+                     status.latest_prices;
+
+    if (Array.isArray(snapshot)) {
+      snapshot.forEach(item => applySnapshotPrice(item));
+    } else if (snapshot && typeof snapshot === 'object') {
+      Object.entries(snapshot).forEach(([symbol, item]) => {
+        applySnapshotPrice(item, symbol);
+      });
+    }
+
+    console.log('AWS price snapshot loaded');
+  } catch (error) {
+    console.warn('AWS price snapshot failed:', error);
+  }
+}
+
+function applySnapshotPrice(item, symbolHint) {
+  if (typeof item === 'number' || typeof item === 'string') {
+    handleTick({
+      symbol: symbolHint,
+      price: item,
+      timestamp: Date.now() / 1000
+    });
+    return;
+  }
+
+  if (!item || typeof item !== 'object') return;
+
+  const symbol = item.symbol || symbolHint;
+  const price = item.price ?? item.last_price ??
+                item.last ?? item.close;
+
+  if (symbol && price !== undefined && price !== null) {
+    handleTick({
+      ...item,
+      symbol,
+      price
+    });
+  }
+}
+
 function connectWebSocket() {
   socket = new WebSocket(getServerWs());
 
@@ -302,14 +359,32 @@ function connectWebSocket() {
     document.getElementById('liveText').textContent = 'LIVE';
     document.getElementById('connVal').textContent = 'Connected';
     document.getElementById('connVal').className = 'val green';
+
+    loadPriceSnapshot();
   };
 
   socket.onmessage = (event) => {
     try {
       const data = JSON.parse(event.data);
-      if (data.type === 'signal') { handleSignal(data); }
-      else if (data.symbol && data.price) { handleTick(data); }
-    } catch (err) { console.error(err); }
+
+      if (data.type === 'signal') {
+        handleSignal(data);
+        return;
+      }
+
+      const tick = data.data && typeof data.data === 'object'
+        ? data.data
+        : data.payload && typeof data.payload === 'object'
+          ? data.payload
+          : data;
+
+      if (tick.symbol && tick.price !== undefined &&
+          tick.price !== null) {
+        handleTick(tick);
+      }
+    } catch (err) {
+      console.error('WebSocket message error:', err);
+    }
   };
 
   socket.onclose = () => {
